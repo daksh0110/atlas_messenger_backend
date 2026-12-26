@@ -5,6 +5,10 @@ import { ChatEventModel, CHAT_EVENT } from "../models/chat_events_modal";
 import { CHAT_TYPE, ChatGroupModel } from "../models/chat_group.modal";
 import { Types } from "mongoose";
 import { requestService } from "../services/request_service";
+import {
+  FRIENDSHIP_STATUS,
+  FriendshipModel,
+} from "../models/friend_request.model";
 
 export const syncChats = async (socket: Socket, userId: string) => {
   socket.on("chat_sync", async () => {
@@ -18,9 +22,52 @@ export const syncChats = async (socket: Socket, userId: string) => {
       });
       const chatIds = chatMembers.map((cm) => cm.chat_id);
 
+      const [coMemberIds, friendships] = await Promise.all([
+        chatIds.length
+          ? ChatMemberModel.find({
+              chat_id: { $in: chatIds },
+              is_active: true,
+              user_id: { $ne: new Types.ObjectId(userId) },
+            }).distinct("user_id")
+          : Promise.resolve([]),
+        FriendshipModel.find({
+          $or: [{ requester_id: userId }, { recipient_id: userId }],
+          status: {
+            $in: [FRIENDSHIP_STATUS.ACCEPTED, FRIENDSHIP_STATUS.PENDING],
+          },
+        })
+          .select("requester_id recipient_id")
+          .lean(),
+      ]);
+
+      const relatedUserIdStrings = new Set<string>();
+      for (const id of coMemberIds) {
+        relatedUserIdStrings.add(id.toString());
+      }
+      for (const f of friendships) {
+        const reqId = f.requester_id.toString();
+        const recId = f.recipient_id.toString();
+        if (reqId !== userId) relatedUserIdStrings.add(reqId);
+        if (recId !== userId) relatedUserIdStrings.add(recId);
+      }
+      const relatedUserObjectIds = Array.from(relatedUserIdStrings).map(
+        (id) => new Types.ObjectId(id),
+      );
+
+      const orConditions: Record<string, any>[] = [
+        { chat_id: { $in: chatIds } },
+        { is_global: true, event: { $ne: CHAT_EVENT.USER_DETAIL_EVENT } },
+      ];
+      if (relatedUserObjectIds.length > 0) {
+        orConditions.push({
+          event: CHAT_EVENT.USER_DETAIL_EVENT,
+          actor_id: { $in: relatedUserObjectIds },
+        });
+      }
+
       const missedEvents = await ChatEventModel.find({
         sequence: { $gt: last_sequence },
-        $or: [{ chat_id: { $in: chatIds } }, { is_global: true }],
+        $or: orConditions,
         excluded_user_ids: { $ne: new Types.ObjectId(userId) },
       }).sort({ sequence: 1 });
 
