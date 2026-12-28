@@ -1,8 +1,9 @@
 import { Request, Response } from "express";
 import { SupportTicketModel } from "../models/support_ticket.model";
 import { emailService } from "../services/email.service";
+import { trackController } from "../middleware/logger.middleware";
 
-export const createSupportTicket = async (req: Request, res: Response) => {
+const _createSupportTicket = async (req: Request, res: Response) => {
   try {
     const { name, email, subject, message } = req.body;
 
@@ -50,7 +51,7 @@ export const createSupportTicket = async (req: Request, res: Response) => {
   }
 };
 
-export const getSupportTickets = async (req: Request, res: Response) => {
+const _getSupportTickets = async (req: Request, res: Response) => {
   try {
     const { status, limit = 50, page = 1 } = req.query;
 
@@ -86,4 +87,14 @@ export const getSupportTickets = async (req: Request, res: Response) => {
     });
   }
 };
+
+const trackedSupportController = trackController("supportController", {
+  createSupportTicket: _createSupportTicket,
+  getSupportTickets: _getSupportTickets,
+});
+
+export const createSupportTicket =
+  trackedSupportController.createSupportTicket;
+export const getSupportTickets =
+  trackedSupportController.getSupportTickets;
 

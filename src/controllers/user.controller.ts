@@ -5,6 +5,7 @@ import { requestService } from "../services/request_service";
 import { createResponse } from "../util/response";
 import createHttpError from "http-errors";
 import { IUser } from "../models/user.model";
+import { trackController } from "../middleware/logger.middleware";
 
 const createUser = asyncHandler(async (req: Request, res: Response) => {
   const data = req.body;
@@ -246,7 +247,7 @@ const getAllRelationshipsController = asyncHandler(
   },
 );
 
-export const userController = {
+export const userController = trackController("userController", {
   createUser,
   loginUser,
   googleAuth,
@@ -272,4 +273,4 @@ export const userController = {
   getAllRelationshipsController,
   acceptFriendRequestController,
   rejectFriendRequestController,
-};
+});

@@ -6,6 +6,7 @@ import createHttpError from "http-errors";
 
 import { awsService } from "../services/aws.service";
 import { uploadService } from "../services/upload.service";
+import { trackController } from "../middleware/logger.middleware";
 
 const getPreSignedUrlController = expressAsyncHandler(
   async (req: Request, res: Response) => {
@@ -43,7 +44,7 @@ const getGetPresignedUrlController = expressAsyncHandler(
   },
 );
 
-export const uploadController = {
+export const uploadController = trackController("uploadController", {
   getPreSignedUrlController,
   getGetPresignedUrlController,
-};
+});

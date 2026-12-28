@@ -3,6 +3,7 @@ import asyncHandler from "express-async-handler";
 import createHttpError from "http-errors";
 import { verifyToken } from "../util/jwt";
 import { UserModel } from "../models/user.model";
+import { setRequestUserId } from "./logger.middleware";
 
 export const verifyUser = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -39,6 +40,7 @@ export const verifyUser = asyncHandler(
     }
 
     (req as any).user = user;
+    setRequestUserId(user._id.toString());
     next();
   },
 );

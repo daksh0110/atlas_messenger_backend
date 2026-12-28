@@ -5,6 +5,7 @@ import { IUser } from "../models/user.model";
 import { chatService } from "../services/chat.service";
 import createHttpError from "http-errors";
 import mongoose from "mongoose";
+import { trackController } from "../middleware/logger.middleware";
 
 const getChatByIdController = expressAsyncHandler(
   async (req: Request, res: Response) => {
@@ -22,6 +23,6 @@ const getChatByIdController = expressAsyncHandler(
     createResponse(res, 200, "Group chat fetched successfully", response);
   },
 );
-export const chatController = {
+export const chatController = trackController("chatController", {
   getChatByIdController,
-};
+});
