@@ -11,6 +11,10 @@ import { CHAT_TYPE, ChatGroupModel } from "../models/chat_group.modal";
 import { ChatMemberModel } from "../models/chat_group_member.modal";
 import { awsService } from "./aws.service";
 import { sendNotification } from "./notification.service";
+import {
+  FriendNotificationEvent,
+  NOTIFICATION_CHANNEL,
+} from "../types/notification.types";
 import { io } from "../socket/socket.connection";
 
 const sendFriendNotification = async ({
@@ -21,7 +25,7 @@ const sendFriendNotification = async ({
 }: {
   recipientId: string;
   actorId: string;
-  event: "friend_request_received" | "friend_request_accepted";
+  event: FriendNotificationEvent;
   body: string;
 }) => {
   try {
@@ -44,23 +48,31 @@ const sendFriendNotification = async ({
       }
     }
 
+    const notificationTag = `friend_req_${actorId}`;
+    const targetRoute =
+      event === "FRIEND_REQUEST_RECEIVED" ? "/notifications" : "/user-profile";
+
     await sendNotification({
       token: recipient.fcm_token,
+      channelId: NOTIFICATION_CHANNEL.FRIEND_REQUESTS,
       title: actor.name,
       body,
-      image: profilePictureUrl || undefined,
+      imageUrl: profilePictureUrl || undefined,
+      tag: notificationTag,
+      collapseKey: notificationTag,
       data: {
-        type: event,
-        user_id: actorId,
-        name: actor.name,
-        profile_picture_url: profilePictureUrl,
+        channel_id: NOTIFICATION_CHANNEL.FRIEND_REQUESTS,
+        event,
+        actor_id: actorId,
+        actor_name: actor.name,
+        actor_avatar: profilePictureUrl,
+        target_route: targetRoute,
+        notification_tag: notificationTag,
+        created_at: Date.now().toString(),
       },
     });
-  } catch (error: any) {
-    console.error(
-      `[FCM] Failed to send ${event} notification:`,
-      error?.message ?? error,
-    );
+  } catch (error) {
+    console.error(`Failed to send ${event} notification:`, error);
   }
 };
 
@@ -123,7 +135,7 @@ const sendFriendRequestService = async (
   void sendFriendNotification({
     recipientId,
     actorId: requesterId,
-    event: "friend_request_received",
+    event: "FRIEND_REQUEST_RECEIVED",
     body: "sent you a friend request",
   });
 
@@ -391,7 +403,7 @@ const getAllRelationshipsService = async (userId: string) => {
             status: FRIENDSHIP_STATUS.ACCEPTED,
           },
         },
-        { upsert: true, new: true }
+        { upsert: true, new: true },
       );
       const userDoc = await UserModel.findById(otherId)
         .select("name email bio profile_picture media")
@@ -456,7 +468,7 @@ const acceptFriendRequestService = async (
   void sendFriendNotification({
     recipientId: requesterId,
     actorId: currentUserId,
-    event: "friend_request_accepted",
+    event: "FRIEND_REQUEST_ACCEPTED",
     body: "accepted your friend request",
   });
 

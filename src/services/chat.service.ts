@@ -9,6 +9,7 @@ import { createChatEvent } from "./event.service";
 import { CHAT_EVENT } from "../models/chat_events_modal";
 import { UserModel } from "../models/user.model";
 import { sendNotification } from "./notification.service";
+import { NOTIFICATION_CHANNEL } from "../types/notification.types";
 
 const getChatById = async (id: string, userId: string) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -195,19 +196,26 @@ const createGroup = async (
       const title = newChat.name ?? "New Group";
       const body = `${creator.name} added you to ${title}`;
 
-      const data: Record<string, string> = {
-        chat_id: chatId.toString(),
-        event: CHAT_EVENT.GROUP_CREATED,
-      } as any;
-
       await Promise.allSettled(
         recipients.map((r) => {
           if (!r.fcm_token) return Promise.resolve();
+          const notificationTag = `chat_${chatId.toString()}`;
           return sendNotification({
             token: r.fcm_token,
+            channelId: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
             title,
             body,
-            data,
+            tag: notificationTag,
+            data: {
+              channel_id: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
+              event: "GROUP_CREATED",
+              chat_id: chatId.toString(),
+              chat_type: "GROUP",
+              sender_id: creatorId,
+              target_route: "/message",
+              notification_tag: notificationTag,
+              created_at: Date.now().toString(),
+            },
           }).catch((err) => {
             console.error(
               `[FCM] Failed to send group-created notification to token ${r.fcm_token}:`,
@@ -336,13 +344,22 @@ const changeGroupMember = async (
     if (memberUser?.fcm_token) {
       const title = group.name ?? "Group Chat";
       const body = `${actor?.name ?? "Admin"} added you to ${title}`;
+      const notificationTag = `chat_${chatId}`;
       sendNotification({
         token: memberUser.fcm_token,
+        channelId: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
         title,
         body,
+        tag: notificationTag,
         data: {
+          channel_id: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
+          event: "GROUP_MEMBER_ADDED",
           chat_id: chatId,
-          event: CHAT_EVENT.GROUP_MEMBER_ADDED,
+          chat_type: "GROUP",
+          sender_id: actorId,
+          target_route: "/message",
+          notification_tag: notificationTag,
+          created_at: Date.now().toString(),
         },
       }).catch((err) =>
         console.error("[FCM] Failed to send group add notification:", err),
@@ -387,13 +404,22 @@ const changeGroupMember = async (
   if (memberUser?.fcm_token) {
     const title = group.name ?? "Group Chat";
     const body = `${actor?.name ?? "Admin"} removed you from ${title}`;
+    const notificationTag = `chat_${chatId}`;
     sendNotification({
       token: memberUser.fcm_token,
+      channelId: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
       title,
       body,
+      tag: notificationTag,
       data: {
+        channel_id: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
+        event: "GROUP_MEMBER_REMOVED",
         chat_id: chatId,
-        event: CHAT_EVENT.GROUP_MEMBER_REMOVED,
+        chat_type: "GROUP",
+        sender_id: actorId,
+        target_route: "/message",
+        notification_tag: notificationTag,
+        created_at: Date.now().toString(),
       },
     }).catch((err) =>
       console.error("[FCM] Failed to send group remove notification:", err),
@@ -593,13 +619,22 @@ const changeMemberRole = async (
       newRole === ROLE.ADMIN
         ? `${actor?.name ?? "Admin"} made you an admin of ${title}`
         : `${actor?.name ?? "Admin"} dismissed you as admin of ${title}`;
+    const notificationTag = `chat_${chatId}`;
     sendNotification({
       token: memberUser.fcm_token,
+      channelId: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
       title,
       body,
+      tag: notificationTag,
       data: {
+        channel_id: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
+        event: "GROUP_MEMBER_ROLE_UPDATED",
         chat_id: chatId,
-        event: CHAT_EVENT.GROUP_MEMBER_ROLE_UPDATED,
+        chat_type: "GROUP",
+        sender_id: actorId,
+        target_route: "/message",
+        notification_tag: notificationTag,
+        created_at: Date.now().toString(),
       },
     }).catch((err) =>
       console.error("[FCM] Failed to send role update notification:", err),
