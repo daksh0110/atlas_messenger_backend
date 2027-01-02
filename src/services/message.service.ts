@@ -9,6 +9,7 @@ import { BlockModel } from "../models/block.model";
 import { FriendshipModel, FRIENDSHIP_STATUS } from "../models/friend_request.model";
 import { awsService } from "./aws.service";
 import { sendNotification } from "./notification.service";
+import { NOTIFICATION_CHANNEL } from "../types/notification.types";
 import { Types } from "mongoose";
 
 const findOrCreateChatId = async (userId: string, receiverId: string) => {
@@ -291,21 +292,31 @@ const createMessage = async (
         notifBody = `${senderName}: ${messageText || "Sent an attachment"}`;
       }
 
-      const notifData: Record<string, string> = {
-        chat_id: chatId.toString(),
-        message_id: messageDb._id.toString(),
-        sender_id: senderId,
-        type: chatGroup.type,
-      };
+      const notificationTag = `chat_${chatId.toString()}`;
+      const chatType =
+        chatGroup.type === CHAT_TYPE.GROUP ? "GROUP" : "DIRECT";
 
       await Promise.allSettled(
         recipients.map((recipient) => {
           if (!recipient.fcm_token) return Promise.resolve();
           return sendNotification({
             token: recipient.fcm_token,
+            channelId: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
             title: notifTitle,
             body: notifBody,
-            data: notifData,
+            tag: notificationTag,
+            collapseKey: notificationTag,
+            data: {
+              channel_id: NOTIFICATION_CHANNEL.CHAT_MESSAGES,
+              event: "MESSAGE_RECEIVED",
+              chat_id: chatId.toString(),
+              chat_type: chatType,
+              sender_id: senderId,
+              message_id: messageDb._id.toString(),
+              target_route: "/message",
+              notification_tag: notificationTag,
+              created_at: Date.now().toString(),
+            },
           }).catch((err) => {
             console.error(
               `[FCM] Failed to send notification to token ${recipient.fcm_token}:`,
